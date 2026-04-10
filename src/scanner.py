@@ -57,7 +57,40 @@ def scan_directory(root: str) -> List[Record]:
             }
             records.append(record)
 
+    # Add duplicate-name fields to every record.
+    annotate_duplicate_names(records)
+
     return records
+
+
+def annotate_duplicate_names(records: List[Record]) -> None:
+    """Add duplicate-name fields to each record.
+
+    We group by filename (case-insensitive). If a name appears more than
+    once, it is considered a duplicate group.
+    """
+    # Group records by lowercase filename.
+    groups: Dict[str, List[Record]] = {}
+    for record in records:
+        name = str(record.get("file_name", ""))
+        key = name.lower()
+        groups.setdefault(key, []).append(record)
+
+    group_index = 0
+    for group in groups.values():
+        count = len(group)
+        if count > 1:
+            group_index += 1
+            group_id = f"DN{group_index:04d}"
+            for record in group:
+                record["duplicate_name_group_id"] = group_id
+                record["duplicate_name_count"] = count
+                record["is_duplicate_name"] = True
+        else:
+            record = group[0]
+            record["duplicate_name_group_id"] = ""
+            record["duplicate_name_count"] = 1
+            record["is_duplicate_name"] = False
 
 
 def normalize_extension(ext: str) -> str:
